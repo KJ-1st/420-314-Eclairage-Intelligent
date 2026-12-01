@@ -2,7 +2,12 @@
 from machine import Pin, ADC, PWM, I2C
 from time import ticks_ms, ticks_diff, sleep_ms
 
-from logique import est_nuit, calculer_intensite
+from logique import (
+    est_nuit,
+    calculer_intensite,
+    mouvement_recent as verifier_mouvement_recent,
+    BoutonAntiRebond
+)
 
 
 # ==========================================
@@ -169,10 +174,18 @@ nuit = luminosite < SEUIL_NUIT
 dernier_mouvement = None
 intensite = -1
 
-etat_brut_bouton = bouton.value()
-etat_stable_bouton = etat_brut_bouton
-
 maintenant = ticks_ms()
+
+bouton_antirebond = BoutonAntiRebond(
+    ticks_diff,
+    DELAI_BOUTON
+)
+
+# Initialiser l'etat du bouton
+bouton_antirebond.nouvel_appui(
+    bouton.value(),
+    maintenant
+)
 
 dernier_changement_bouton = maintenant
 derniere_lecture_lumiere = maintenant
@@ -198,43 +211,30 @@ try:
         # A. GESTION DU BOUTON
         # ----------------------------------
 
-        lecture_bouton = bouton.value()
+        if bouton_antirebond.nouvel_appui(
+            bouton.value(),
+            maintenant
+        ):
+            mode_manuel = not mode_manuel
 
-        if lecture_bouton != etat_brut_bouton:
-            etat_brut_bouton = lecture_bouton
-            dernier_changement_bouton = maintenant
-
-        if ticks_diff(
-            maintenant,
-            dernier_changement_bouton
-        ) >= DELAI_BOUTON:
-
-            if etat_brut_bouton != etat_stable_bouton:
-                etat_stable_bouton = etat_brut_bouton
-
-                if etat_stable_bouton == 0:
-                    mode_manuel = not mode_manuel
-
-                    if mode_manuel:
-                        print("MODE MANUEL")
-                    else:
-                        print("MODE AUTOMATIQUE")
+            if mode_manuel:
+                print("MODE MANUEL")
+            else:
+                print("MODE AUTOMATIQUE")
 
         # ----------------------------------
         # B. DETECTION DE MOUVEMENT
         # ----------------------------------
-
         mouvement = pir.value() == 1
 
-        if mouvement:
-            dernier_mouvement = maintenant
-
-        mouvement_recent = (
-            dernier_mouvement is not None
-            and ticks_diff(
+        dernier_mouvement, mouvement_actif = (
+            verifier_mouvement_recent(
+                mouvement,
+                dernier_mouvement,
                 maintenant,
-                dernier_mouvement
-            ) < DUREE_MOUVEMENT
+                ticks_diff,
+                DUREE_MOUVEMENT
+            )
         )
 
         # ----------------------------------
@@ -264,7 +264,7 @@ try:
         nouvelle_intensite = calculer_intensite(
             mode_manuel,
             nuit,
-            mouvement_recent
+            mouvement_actif
         )
 
         # ----------------------------------

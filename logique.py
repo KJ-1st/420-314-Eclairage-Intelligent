@@ -29,3 +29,72 @@ def calculer_intensite(mode_manuel, nuit,
         return 100
 
     return 20
+
+# =====================================
+# GESTION DU TEMPS POUR LE PIR
+# =====================================
+
+def mouvement_recent(
+    pir_actif,
+    dernier_mouvement,
+    maintenant,
+    ecart_ms,
+    duree_ms=5000
+):
+    # Tant que le PIR est actif, on
+    # renouvelle le temps de detection.
+    if pir_actif:
+        dernier_mouvement = maintenant
+
+    actif = (
+        dernier_mouvement is not None
+        and 0 <= ecart_ms(
+            maintenant, dernier_mouvement
+        ) < duree_ms
+    )
+
+    return dernier_mouvement, actif
+
+
+# =====================================
+# ANTI-REBOND DU BOUTON
+# =====================================
+
+class BoutonAntiRebond:
+
+    def __init__(self, ecart_ms, delai_ms=50):
+        self.ecart_ms = ecart_ms
+        self.delai_ms = delai_ms
+
+        self.etat_brut = None
+        self.etat_stable = None
+        self.dernier_changement = 0
+
+    def nouvel_appui(self, etat, maintenant):
+
+        # Initialisation sans declencher d'appui
+        if self.etat_brut is None:
+            self.etat_brut = etat
+            self.etat_stable = etat
+            self.dernier_changement = maintenant
+            return False
+
+        # Detecter un changement electrique
+        if etat != self.etat_brut:
+            self.etat_brut = etat
+            self.dernier_changement = maintenant
+
+        # Attendre la stabilisation du signal
+        if (
+            self.etat_brut != self.etat_stable
+            and self.ecart_ms(
+                maintenant,
+                self.dernier_changement
+            ) >= self.delai_ms
+        ):
+            self.etat_stable = self.etat_brut
+
+            # PULL_UP : 0 = bouton appuye
+            return self.etat_stable == 0
+
+        return False
