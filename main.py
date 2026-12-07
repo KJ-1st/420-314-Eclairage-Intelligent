@@ -15,6 +15,7 @@ from logique import (
 # ==========================================
 
 PIN_LUMINOSITE = 4    # A3
+PIN_POTENTIOMETRE = 1 # A0
 PIN_PIR = 10          # D7
 PIN_LED_BLANCHE = 5   # D2
 PIN_RGB_VERTE = 6     # D3
@@ -27,7 +28,8 @@ PIN_SCL = 12          # A5
 # 2. PARAMETRES DU SYSTEME
 # ==========================================
 
-SEUIL_NUIT = 40
+SEUIL_NUIT_MIN = 20
+SEUIL_NUIT_MAX = 60
 HYSTERESIS = 5
 
 DUREE_MOUVEMENT = 5000   # 5 secondes
@@ -43,6 +45,9 @@ LDR_INVERSE = False
 
 capteur_lumiere = ADC(Pin(PIN_LUMINOSITE))
 capteur_lumiere.atten(ADC.ATTN_11DB)
+
+potentiometre = ADC(Pin(PIN_POTENTIOMETRE))
+potentiometre.atten(ADC.ATTN_11DB)
 
 pir = Pin(PIN_PIR, Pin.IN)
 
@@ -63,6 +68,13 @@ led_rgb = Pin(PIN_RGB_VERTE, Pin.OUT)
 # ==========================================
 # 4. FONCTIONS DES COMPOSANTS
 # ==========================================
+
+def lire_seuil_nuit():
+    # Convertit la position du bouton rotatif en seuil jour/nuit.
+    lecture = potentiometre.read_u16()
+    plage = SEUIL_NUIT_MAX - SEUIL_NUIT_MIN
+    return SEUIL_NUIT_MIN + (lecture * plage + 32767) // 65535
+
 
 def lire_luminosite():
     valeur = capteur_lumiere.read_u16()
@@ -169,7 +181,8 @@ mode_manuel = False
 
 valeur_adc, luminosite = lire_luminosite()
 
-nuit = luminosite < SEUIL_NUIT
+seuil_nuit = lire_seuil_nuit()
+nuit = luminosite < seuil_nuit
 
 dernier_mouvement = None
 intensite = -1
@@ -238,7 +251,7 @@ try:
         )
 
         # ----------------------------------
-        # C. LECTURE DE LA LUMINOSITE
+        # C. LECTURE DE LA LUMINOSITE ET DU SEUIL
         # ----------------------------------
 
         if ticks_diff(
@@ -249,11 +262,12 @@ try:
             derniere_lecture_lumiere = maintenant
 
             valeur_adc, luminosite = lire_luminosite()
+            seuil_nuit = lire_seuil_nuit()
 
             nuit = est_nuit(
                 luminosite,
                 nuit,
-                SEUIL_NUIT,
+                seuil_nuit,
                 HYSTERESIS
             )
 
@@ -312,6 +326,7 @@ try:
 
             print(
                 "Lumiere:", luminosite, "%",
+                "| Seuil:", seuil_nuit, "%",
                 "| Nuit:", nuit,
                 "| PIR:", int(mouvement),
                 "| Mode:",
