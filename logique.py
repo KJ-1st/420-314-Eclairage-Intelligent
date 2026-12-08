@@ -16,11 +16,16 @@ def est_nuit(luminosite, nuit_actuelle,
     return nuit_actuelle
 
 
-def calculer_intensite(mode_manuel, nuit,
-                       mouvement_recent):
 
+def calculer_intensite(
+    mode_manuel,
+    nuit,
+    mouvement_recent,
+    potentiometre=100
+):
     if mode_manuel:
-        return 100
+        # Le potentiometre controle la DEL
+        return max(0, min(100, int(potentiometre)))
 
     if not nuit:
         return 0
@@ -29,6 +34,7 @@ def calculer_intensite(mode_manuel, nuit,
         return 100
 
     return 20
+
 
 # =====================================
 # GESTION DU TEMPS POUR LE PIR
