@@ -104,3 +104,18 @@ class BoutonAntiRebond:
             return self.etat_stable == 0
 
         return False
+
+
+def intensite_selon_luminosite(luminosite):
+    """Retourne une intensite par paliers de 20 %."""
+
+    if luminosite <= 20:
+        return 20
+    elif luminosite <= 40:
+        return 40
+    elif luminosite <= 60:
+        return 60
+    elif luminosite <= 80:
+        return 80
+    else:
+        return 100
